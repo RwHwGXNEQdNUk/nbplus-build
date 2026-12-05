@@ -23932,10 +23932,10 @@ index 0000000..7af765d
 +}
 diff --git a/experimental/adblock/constraint.go b/experimental/adblock/constraint.go
 new file mode 100644
-index 0000000..6672ede
+index 0000000..d5d7cc0
 --- /dev/null
 +++ b/experimental/adblock/constraint.go
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,157 @@
 +//go:build with_adblock
 +
 +package adblock
@@ -24062,30 +24062,32 @@ index 0000000..6672ede
 +	if info == nil {
 +		return false
 +	}
-+	if len(c.processNames) > 0 && info.ProcessPath != "" && c.processNames[filepath.Base(info.ProcessPath)] {
++	if len(c.processNames) > 0 && common.Any(info.ProcessPaths, func(processPath string) bool {
++			return c.processNames[filepath.Base(processPath)]
++		}) {
 +		return true
 +	}
 +	if len(c.processPaths) > 0 {
-+		if info.ProcessPath != "" && c.processPaths[info.ProcessPath] {
++		if common.Any(info.ProcessPaths, func(processPath string) bool { return c.processPaths[processPath] }) {
 +			return true
 +		}
-+		if C.IsAndroid && common.Any(info.AndroidPackageNames, func(packageName string) bool { return c.processPaths[packageName] }) {
++		if C.IsAndroid && common.Any(info.PackageNames, func(packageName string) bool { return c.processPaths[packageName] }) {
 +			return true
 +		}
 +	}
 +	for _, matcher := range c.processPathRegex {
-+		if info.ProcessPath != "" && matcher.MatchString(info.ProcessPath) {
++		if common.Any(info.ProcessPaths, matcher.MatchString) {
 +			return true
 +		}
 +	}
-+	if len(c.packageNames) > 0 && common.Any(info.AndroidPackageNames, func(packageName string) bool { return c.packageNames[packageName] }) {
++	if len(c.packageNames) > 0 && common.Any(info.PackageNames, func(packageName string) bool { return c.packageNames[packageName] }) {
 +		return true
 +	}
-+	if len(c.packageNameExclude) > 0 && len(info.AndroidPackageNames) > 0 && !common.Any(info.AndroidPackageNames, func(packageName string) bool { return c.packageNameExclude[packageName] }) {
++	if len(c.packageNameExclude) > 0 && len(info.PackageNames) > 0 && !common.Any(info.PackageNames, func(packageName string) bool { return c.packageNameExclude[packageName] }) {
 +		return true
 +	}
 +	for _, matcher := range c.packageNameRegex {
-+		if common.Any(info.AndroidPackageNames, matcher.MatchString) {
++		if common.Any(info.PackageNames, matcher.MatchString) {
 +			return true
 +		}
 +	}
