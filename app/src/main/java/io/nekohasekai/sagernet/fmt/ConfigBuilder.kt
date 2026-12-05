@@ -432,7 +432,6 @@ fun buildConfig(
                                 when (DataStore.tunImplementation) {
                                     TunImplementation.GVISOR -> "gvisor"
                                     TunImplementation.SYSTEM -> "system"
-                                    TunImplementation.GO -> "go"
                                     else -> "mixed"
                                 }
                             applyUdpNatSettings(udpNatSettings)

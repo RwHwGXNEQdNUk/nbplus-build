@@ -457,7 +457,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     val clashApiSocketPath: String
         get() = File(SagerNet.application.cacheDir, CLASH_API_SOCKET_NAME).absolutePath
 
-    var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.GVISOR }
+    var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.MIXED }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
 
     private fun buildLoopbackYacdURL(

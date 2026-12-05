@@ -362,8 +362,9 @@ object TunImplementation {
     const val SYSTEM = 1
     const val MIXED = 2
 
-    // sing-tun's own TCP/IP stack; sing-box calls it "go" (singtun).
-    const val GO = 3
+    // Legacy value kept for stored settings: sing-tun dropped its Go stack in 20261130, so this
+    // now falls through to MIXED. See ConfigBuilder.tunImplementation.
+    const val GO_LEGACY = 3
 }
 
 object CertProvider {

@@ -182,7 +182,6 @@
         <item>gVisor</item>
         <item>系统</item>
         <item>混合</item>
-        <item>singtun（Go 栈）</item>
     </string-array>
 
     <string-array name="hysteria_protocol">

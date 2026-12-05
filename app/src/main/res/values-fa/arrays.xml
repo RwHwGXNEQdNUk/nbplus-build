@@ -182,7 +182,6 @@
         <item>gVisor</item>
         <item>سیستم</item>
         <item>مختلط</item>
-        <item>singtun (go)</item>
     </string-array>
 
     <string-array name="hysteria_protocol">
