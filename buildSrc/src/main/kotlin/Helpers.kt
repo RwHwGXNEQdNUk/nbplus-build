@@ -81,6 +81,20 @@ fun Project.setupCommon() {
                 )
             )
         }
+        // A checked-in keystore keeps every CI debug build installable over the previous one;
+        // the runner's default ~/.android/debug.keystore is regenerated per run, so each build
+        // would otherwise need an uninstall first.
+        signingConfigs {
+            create("pinnedDebug") {
+                val pinnedStore = rootProject.file("buildScript/debug.keystore")
+                if (pinnedStore.exists()) {
+                    storeFile = pinnedStore
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
+            }
+        }
         buildTypes {
             getByName("release") {
                 isShrinkResources = true
@@ -94,6 +108,9 @@ fun Project.setupCommon() {
                 // can be installed over an existing release installation (same signing key).
                 if (System.getenv("NK_NO_SUFFIX") != "1") {
                     applicationIdSuffix = "debug"
+                }
+                if (rootProject.file("buildScript/debug.keystore").exists()) {
+                    signingConfig = signingConfigs.getByName("pinnedDebug")
                 }
                 isDebuggable = true
                 isJniDebuggable = true
