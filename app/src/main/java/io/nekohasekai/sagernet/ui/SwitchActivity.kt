@@ -89,6 +89,7 @@ class SwitchActivity : ThemedActivity(),
             return
         }
         supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.fragment_fade_enter, R.anim.fragment_fade_exit)
             .replace(R.id.fragment_holder, ClashModeSwitchFragment())
             .commitAllowingStateLoss()
     }

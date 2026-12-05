@@ -905,8 +905,14 @@ class MainActivity :
     @SuppressLint("CommitTransaction")
     fun displayFragment(fragment: ToolbarFragment) {
         updateBottomControlsVisibility(fragment)
-        supportFragmentManager
-            .beginTransaction()
+        val transaction = supportFragmentManager.beginTransaction()
+        // Material fade-through, matching the transition the 1.4.2-rev builds shipped with
+        // (Navigation's fragment_fast_out_extra_slow_in). The very first screen enters without
+        // animating so it does not fight the splash.
+        if (supportFragmentManager.findFragmentById(R.id.fragment_holder) != null) {
+            transaction.setCustomAnimations(R.anim.fragment_fade_enter, R.anim.fragment_fade_exit)
+        }
+        transaction
             .replace(R.id.fragment_holder, fragment)
             .commitAllowingStateLoss()
         closeDrawer()
