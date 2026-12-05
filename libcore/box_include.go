@@ -107,7 +107,6 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 	trusttunnel.RegisterOutbound(registry)
 	registerNaiveOutbound(registry)
 
-	masque.RegisterOutbound(registry)
 
 	return registry
 }
@@ -121,6 +120,7 @@ func nekoboxAndroidEndpointRegistry() *endpoint.Registry {
 	openvpn.RegisterEndpoint(registry)
 	openconnect.RegisterEndpoint(registry)
 
+	masque.RegisterEndpoint(registry)
 	return registry
 }
 

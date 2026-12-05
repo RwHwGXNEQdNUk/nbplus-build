@@ -209,7 +209,7 @@ func (s *Service) configHTTP3Server(tlsConfig tls.ServerConfig, udpConn net.Pack
 		MaxIdleTimeout:     DefaultQuicMaxIdleTimeout,
 		MaxIncomingStreams: 1 << 60,
 		Allow0RTT:          true,
-	})
+	}, qtls.ListenOptions{})
 	if err != nil {
 		return err
 	}
