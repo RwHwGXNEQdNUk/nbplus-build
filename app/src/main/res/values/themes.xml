@@ -174,19 +174,26 @@
         <item name="android:itemTextAppearance">@style/TextAppearance.SagerNet.Material3.PopupMenu</item>
     </style>
 
+    <!-- The popup reveals itself row by row (see ShizukuPopupReveal); a window-level fade from
+         the framework would stack on top of it and mute the effect. -->
+    <style name="Animation.SagerNet.None" />
+
     <style name="Widget.SagerNet.Material3.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupAnimationStyle">@style/Animation.SagerNet.None</item>
         <item name="android:popupBackground">@drawable/menu_popup_background</item>
         <item name="android:popupElevation">8dp</item>
         <item name="android:dropDownVerticalOffset">4dp</item>
     </style>
 
     <style name="Widget.SagerNet.Material3.PopupMenu.Overflow" parent="Widget.Material3.PopupMenu.Overflow">
+        <item name="android:popupAnimationStyle">@style/Animation.SagerNet.None</item>
         <item name="android:popupBackground">@drawable/menu_popup_background</item>
         <item name="android:popupElevation">8dp</item>
         <item name="android:dropDownVerticalOffset">4dp</item>
     </style>
 
     <style name="Widget.SagerNet.Material3.PopupMenu.ListPopupWindow" parent="Widget.Material3.PopupMenu.ListPopupWindow">
+        <item name="android:popupAnimationStyle">@style/Animation.SagerNet.None</item>
         <item name="android:popupBackground">@drawable/menu_popup_background</item>
         <item name="android:popupElevation">8dp</item>
         <item name="android:dropDownVerticalOffset">4dp</item>
