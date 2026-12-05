@@ -4,6 +4,12 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -252,42 +258,32 @@ class SettingsFragment : ToolbarFragment(),
         modifier: Modifier = Modifier,
     ) {
         BoxWithConstraints(modifier) {
-            val widthPx = constraints.maxWidth.toFloat()
-            key(current) {
-                val initialOffset = when (direction) {
-                    Direction.FORWARD -> 0.08f
-                    Direction.BACK -> -0.08f
-                    Direction.NONE -> 0f
-                }
-                val offset = remember { Animatable(initialOffset) }
-                val alpha = remember { Animatable(if (direction == Direction.NONE) 1f else 0.82f) }
-                androidx.compose.runtime.LaunchedEffect(current) {
-                    if (direction != Direction.NONE) coroutineScope {
-                        launch {
-                            offset.animateTo(
-                                0f,
-                                tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            // Cross-fade the outgoing and incoming page like the Shizuku reference does; the
+            // previous implementation replaced the content instantly and only faded the new
+            // page in (0.82 -> 1), which reads as a hard cut.
+            AnimatedContent(
+                targetState = current,
+                transitionSpec = {
+                    val forward = direction != Direction.BACK
+                    val slide = 0.045f
+                    (
+                        fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                                initialOffsetX = { (it * (if (forward) slide else -slide)).toInt() },
                             )
-                        }
-                        launch {
-                            alpha.animateTo(
-                                1f,
-                                tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                            )
-                        }
-                    }
-                }
-                Box(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        translationX = widthPx * offset.value
-                        this.alpha = alpha.value
-                    },
-                ) {
-                    when (current) {
+                        ).togetherWith(
+                        fadeOut(tween(durationMillis = 140, easing = FastOutLinearInEasing))
+                    )
+                },
+                label = "settingsPage",
+            ) { page ->
+                Box(Modifier.fillMaxSize()) {
+                    when (page) {
                         Page.Top -> SettingsCategoryScreen(SETTINGS_GROUPS, ::openGroup)
                         is Page.Group -> GlobalSettingsGroupScreen(
-                            groupId = current.id,
-                            highlightKey = current.highlightKey,
+                            groupId = page.id,
+                            highlightKey = page.highlightKey,
                             revision = revision,
                             isVisible = controller::isVisible,
                             isEnabled = controller::isEnabled,
