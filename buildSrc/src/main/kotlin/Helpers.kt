@@ -90,7 +90,11 @@ fun Project.setupCommon() {
                 }
             }
             getByName("debug") {
-                applicationIdSuffix = "debug"
+                // Set NK_NO_SUFFIX=1 to build a debug apk that keeps the release applicationId, so it
+                // can be installed over an existing release installation (same signing key).
+                if (System.getenv("NK_NO_SUFFIX") != "1") {
+                    applicationIdSuffix = "debug"
+                }
                 isDebuggable = true
                 isJniDebuggable = true
             }
