@@ -63,6 +63,14 @@ func (w *boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	return intfBox.AutoDetectInterfaceControl(int32(fd))
 }
 
+func (w *boxPlatformInterfaceWrapper) UsePlatformAutoRedirect() bool {
+	return false
+}
+
+func (w *boxPlatformInterfaceWrapper) CreateAutoRedirect(options adapter.AutoRedirectOptions) (adapter.AutoRedirectSession, error) {
+	return nil, E.New("auto redirect is not supported on Android")
+}
+
 func (w *boxPlatformInterfaceWrapper) UsePlatformInterface() bool {
 	// Android must create the TUN device through VpnService and pass the FD
 	// back into sing-tun. Falling back to tun.New without a platform interface
@@ -240,7 +248,7 @@ func (w *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindC
 		if err != nil {
 			// The existing system/unrecognized-traffic policy handles missing identity;
 			// never let an ownership failure evade the device package guards.
-			return &adapter.ConnectionOwner{UserId: -1, AndroidPackageNames: []string{"android"}}, nil
+			return &adapter.ConnectionOwner{UserId: -1, PackageNames: []string{"android"}}, nil
 		}
 	} else if useProcfs {
 		sourceAddr, _ := netip.ParseAddr(request.SourceAddress)
@@ -281,7 +289,7 @@ func (w *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindC
 			packageNames = []string{"android"}
 		}
 	}
-	return &adapter.ConnectionOwner{UserId: uid, AndroidPackageNames: packageNames}, nil
+	return &adapter.ConnectionOwner{UserId: uid, PackageNames: packageNames}, nil
 }
 
 func (w *boxPlatformInterfaceWrapper) UsePlatformNotification() bool {

@@ -14,6 +14,7 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/nekoutils"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common/json/badoption"
 )
 
 type countryReaderCache struct {
@@ -215,10 +216,11 @@ func (g *geoip) RulesForCountries(countryCodes []string) (map[string][]option.He
 			return nil, err
 		}
 		headlessRule := option.DefaultHeadlessRule{
-			IPCIDR: make([]string, 0, len(ipNets)),
+			IPCIDR: make(badoption.Listable[*badoption.Prefixable], 0, len(ipNets)),
 		}
 		for _, cidr := range ipNets {
-			headlessRule.IPCIDR = append(headlessRule.IPCIDR, cidr.String())
+			prefix := badoption.Prefixable(cidr)
+			headlessRule.IPCIDR = append(headlessRule.IPCIDR, &prefix)
 		}
 		rules := wrapGeoIPRule(headlessRule)
 		g.cachedRules[countryCode] = &headlessRuleEntry{items: rules}

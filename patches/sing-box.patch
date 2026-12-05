@@ -40784,10 +40784,37 @@ index ad9df8a..8c747c9 100644
  }
  
 diff --git a/experimental/cachefile/cache.go b/experimental/cachefile/cache.go
-index a1f61c5..182a4d6 100644
+index a1f61c5..6dcf3cb 100644
 --- a/experimental/cachefile/cache.go
 +++ b/experimental/cachefile/cache.go
-@@ -141,6 +141,10 @@ func (c *CacheFile) Dependencies() []string {
+@@ -55,6 +55,7 @@ type CacheFile struct {
+ 	storeRDRC         bool
+ 	storeDNS          bool
+ 	disableExpire     bool
++	readOnly          bool
+ 	rdrcTimeout       time.Duration
+ 	optimisticTimeout time.Duration
+ 	bufferSize        int
+@@ -137,10 +138,29 @@ func (c *CacheFile) Name() string {
+ 	return "cache-file"
+ }
+ 
++// NewReadOnly opens an existing cache database without ever writing to it.
++//
++// On Android bbolt serialises writers with POSIX (fcntl) file locks, and those locks belong to
++// the process rather than to a file descriptor: a second read-write handle inside the same
++// process does not block on the first one, both keep their own freelists and the database ends
++// up corrupted ("page N already freed"). A read-only handle never commits, so it is safe to open
++// the cache of a running instance to read, say, the selected clash mode.
++func NewReadOnly(ctx context.Context, path string) *CacheFile {
++	return &CacheFile{
++		ctx:      ctx,
++		path:     filemanager.BasePath(ctx, path),
++		readOnly: true,
++	}
++}
++
+ func (c *CacheFile) Dependencies() []string {
  	return nil
  }
  
@@ -40798,6 +40825,42 @@ index a1f61c5..182a4d6 100644
  func (c *CacheFile) CacheID() string {
  	return c.cacheIDText
  }
+@@ -168,6 +188,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
+ 			return db.Close()
+ 		})
+ 		scope.Add(func() error {
++			if c.readOnly {
++				return nil
++			}
+ 			c.flushTimer.Stop()
+ 			c.Flush()
+ 			return nil
+@@ -181,7 +204,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
+ 			c.loopFlush(scope.Context())
+ 		})
+ 	case adapter.StartStateStart:
+-		c.startCacheCleanup(scope.Context())
++		if !c.readOnly {
++			c.startCacheCleanup(scope.Context())
++		}
+ 	}
+ 	return nil
+ }
+@@ -207,6 +232,14 @@ func (c *CacheFile) startCacheCleanup(ctx context.Context) {
+ 
+ func (c *CacheFile) start() error {
+ 	const fileMode = 0o666
++	if c.readOnly {
++		db, err := bbolt.Open(c.path, 0o444, &bbolt.Options{ReadOnly: true})
++		if err != nil {
++			return err
++		}
++		c.DB = db
++		return nil
++	}
+ 	cacheFile, err := filemanager.OpenFile(c.ctx, c.path, os.O_RDWR|os.O_CREATE, fileMode)
+ 	if err != nil {
+ 		return err
 diff --git a/experimental/clashapi/server.go b/experimental/clashapi/server.go
 index a8c99af..a6f57e4 100644
 --- a/experimental/clashapi/server.go
