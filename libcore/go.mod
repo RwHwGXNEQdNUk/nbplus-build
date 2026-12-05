@@ -203,6 +203,8 @@ require (
 	lukechampine.com/blake3 v1.3.0 // indirect
 )
 
+replace github.com/exclavenetwork/sing-juicity => ./protocol/juicity/sing-juicity
+
 replace github.com/matsuridayo/libneko => ../../libneko
 
 replace github.com/amnezia-vpn/amneziawg-go/v3 => ../../amneziawg-go
