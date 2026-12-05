@@ -176,7 +176,7 @@
 
     <!-- The popup reveals itself row by row (see ShizukuPopupReveal); a window-level fade from
          the framework would stack on top of it and mute the effect. -->
-    <style name="Animation.SagerNet.None" />
+    <style name="Animation.SagerNet.None" parent="" />
 
     <style name="Widget.SagerNet.Material3.PopupMenu" parent="Widget.Material3.PopupMenu">
         <item name="android:popupAnimationStyle">@style/Animation.SagerNet.None</item>
