@@ -15,6 +15,8 @@ jobs:
   build:
     name: Build OSS APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -77,3 +79,18 @@ jobs:
         with:
           name: NekoBoxPlus-arm64-debug
           path: ${{ env.APK }}
+      # Artifact downloads from the blob host keep dying mid-transfer here, so the APK is also
+      # pushed to a throwaway branch, which can be fetched over the git protocol instead.
+      - name: Publish APK to build-output branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out && cp "$APK" out/app.apk
+          cd out
+          git init -q
+          git config user.email "ci@localhost"
+          git config user.name "ci"
+          git checkout -q -b build-output
+          git add -A
+          git commit -q -m "apk ${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-output
