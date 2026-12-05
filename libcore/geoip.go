@@ -219,8 +219,12 @@ func (g *geoip) RulesForCountries(countryCodes []string) (map[string][]option.He
 			IPCIDR: make(badoption.Listable[*badoption.Prefixable], 0, len(ipNets)),
 		}
 		for _, cidr := range ipNets {
-			prefix := badoption.Prefixable(cidr)
-			headlessRule.IPCIDR = append(headlessRule.IPCIDR, &prefix)
+			prefix, err := netip.ParsePrefix(cidr.String())
+			if err != nil {
+				continue
+			}
+			prefixable := badoption.Prefixable(prefix)
+			headlessRule.IPCIDR = append(headlessRule.IPCIDR, &prefixable)
 		}
 		rules := wrapGeoIPRule(headlessRule)
 		g.cachedRules[countryCode] = &headlessRuleEntry{items: rules}
@@ -236,14 +240,19 @@ func (g *geoip) datRules(countryCode string) ([]option.HeadlessRule, error) {
 	}
 
 	headlessRule := option.DefaultHeadlessRule{
-		IPCIDR: make([]string, 0, len(entry.CIDR)),
+		IPCIDR: make(badoption.Listable[*badoption.Prefixable], 0, len(entry.CIDR)),
 	}
 	for _, cidr := range entry.CIDR {
 		cidrValue, err := cidrString(cidr)
 		if err != nil {
 			return nil, err
 		}
-		headlessRule.IPCIDR = append(headlessRule.IPCIDR, cidrValue)
+		prefix, parseErr := netip.ParsePrefix(cidrValue)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		prefixable := badoption.Prefixable(prefix)
+		headlessRule.IPCIDR = append(headlessRule.IPCIDR, &prefixable)
 	}
 	rules := wrapGeoIPRule(headlessRule)
 	g.cachedRules[countryCode] = &headlessRuleEntry{items: rules}

@@ -40784,10 +40784,18 @@ index ad9df8a..8c747c9 100644
  }
  
 diff --git a/experimental/cachefile/cache.go b/experimental/cachefile/cache.go
-index a1f61c5..6dcf3cb 100644
+index a1f61c5..178180c 100644
 --- a/experimental/cachefile/cache.go
 +++ b/experimental/cachefile/cache.go
-@@ -55,6 +55,7 @@ type CacheFile struct {
+@@ -25,6 +25,7 @@ var (
+ 	bucketExpand   = []byte("group_expand")
+ 	bucketMode     = []byte("clash_mode")
+ 	bucketRuleSet  = []byte("rule_set")
++	bucketMASQUE   = []byte("masque")
+ 
+ 	bucketNameList = []string{
+ 		string(bucketSelected),
+@@ -55,6 +56,7 @@ type CacheFile struct {
  	storeRDRC         bool
  	storeDNS          bool
  	disableExpire     bool
@@ -40795,7 +40803,7 @@ index a1f61c5..6dcf3cb 100644
  	rdrcTimeout       time.Duration
  	optimisticTimeout time.Duration
  	bufferSize        int
-@@ -137,10 +138,29 @@ func (c *CacheFile) Name() string {
+@@ -137,10 +139,29 @@ func (c *CacheFile) Name() string {
  	return "cache-file"
  }
  
@@ -40825,7 +40833,7 @@ index a1f61c5..6dcf3cb 100644
  func (c *CacheFile) CacheID() string {
  	return c.cacheIDText
  }
-@@ -168,6 +188,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
+@@ -168,6 +189,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
  			return db.Close()
  		})
  		scope.Add(func() error {
@@ -40835,7 +40843,7 @@ index a1f61c5..6dcf3cb 100644
  			c.flushTimer.Stop()
  			c.Flush()
  			return nil
-@@ -181,7 +204,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
+@@ -181,7 +205,9 @@ func (c *CacheFile) Start(stage adapter.StartStage, scope *adapter.Scope) error
  			c.loopFlush(scope.Context())
  		})
  	case adapter.StartStateStart:
@@ -40846,7 +40854,7 @@ index a1f61c5..6dcf3cb 100644
  	}
  	return nil
  }
-@@ -207,6 +232,14 @@ func (c *CacheFile) startCacheCleanup(ctx context.Context) {
+@@ -207,6 +233,14 @@ func (c *CacheFile) startCacheCleanup(ctx context.Context) {
  
  func (c *CacheFile) start() error {
  	const fileMode = 0o666
@@ -40861,6 +40869,57 @@ index a1f61c5..6dcf3cb 100644
  	cacheFile, err := filemanager.OpenFile(c.ctx, c.path, os.O_RDWR|os.O_CREATE, fileMode)
  	if err != nil {
  		return err
+diff --git a/experimental/cachefile/masque.go b/experimental/cachefile/masque.go
+new file mode 100644
+index 0000000..458ccd0
+--- /dev/null
++++ b/experimental/cachefile/masque.go
+@@ -0,0 +1,45 @@
++package cachefile
++
++import (
++	"os"
++
++	"github.com/sagernet/bbolt"
++	"github.com/sagernet/sing-box/adapter"
++)
++
++func (c *CacheFile) StoreMASQUEConfig() bool {
++	return true
++}
++
++func (c *CacheFile) LoadMASQUEConfig(tag string) *adapter.SavedBinary {
++	var savedConfig adapter.SavedBinary
++	err := c.view(func(t *bbolt.Tx) error {
++		bucket := c.bucket(t, bucketMASQUE)
++		if bucket == nil {
++			return os.ErrNotExist
++		}
++		configBinary := bucket.Get([]byte(tag))
++		if len(configBinary) == 0 {
++			return os.ErrInvalid
++		}
++		return savedConfig.UnmarshalBinary(configBinary)
++	})
++	if err != nil {
++		return nil
++	}
++	return &savedConfig
++}
++
++func (c *CacheFile) SaveMASQUEConfig(tag string, set *adapter.SavedBinary) error {
++	return c.batch(func(t *bbolt.Tx) error {
++		bucket, err := c.createBucket(t, bucketMASQUE)
++		if err != nil {
++			return err
++		}
++		configBinary, err := set.MarshalBinary()
++		if err != nil {
++			return err
++		}
++		return bucket.Put([]byte(tag), configBinary)
++	})
++}
 diff --git a/experimental/clashapi/server.go b/experimental/clashapi/server.go
 index a8c99af..a6f57e4 100644
 --- a/experimental/clashapi/server.go
