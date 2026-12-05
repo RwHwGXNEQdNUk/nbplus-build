@@ -199,3 +199,99 @@ Use short conventional-style subjects such as `fix: tighten VpnService teardown`
 ## Security & Configuration Tips
 
 Signing values are read from `local.properties` or environment variables including `KEYSTORE_PASS`, `ALIAS_NAME`, and `ALIAS_PASS`. Keep keystore credentials out of commits. Treat bundled assets and generated database schemas as reviewable artifacts, not incidental build output.
+
+---
+
+# Core upgrade & CI workflow (NekoBox+ fork) — added after the 1.15 upgrade
+
+This section documents operational knowledge that is **not** visible from the code. Read it before
+touching the proxy core or the build pipeline; almost every expensive mistake so far came from
+missing one of these points.
+
+## The core is reconstructed, not cloned
+
+`buildScript/lib/core/get_source_env.sh` pins `COMMIT_SING_BOX` to an **upstream** SagerNet/sing-box
+commit and `buildScript/lib/core/core.sh` applies `patches/sing-box.patch` on top of it. There is no
+public fork repository: **the fork lives in the patch**.
+
+Consequences:
+- Editing `../sing-box` locally changes nothing for CI until `patches/sing-box.patch` is regenerated:
+  `git -C ../sing-box diff <pinned-commit> HEAD > patches/sing-box.patch`, keeping the 5-line header
+  (`[PATCH] New functionality` / `Base:` / `Target patch commit:`) and the pinned commit in sync.
+- Same rule for the other forks (`sing-vmess`, `libneko`, `MasterDnsVPN`, `amneziawg-go`, `utls`,
+  `byedpi`): bump `COMMIT_*` in `get_source_env.sh` together with the patch.
+- Before committing a regenerated patch, verify it applies:
+  `git -C ../sing-box worktree add /tmp/chk <pinned-commit> && git -C /tmp/chk apply --check <patch>`.
+
+## Upgrading the core: checklist
+
+1. **Confirm the feature still exists upstream before choosing a target version.** The singtun (Go
+   stack) feature was removed in sing-tun `20261130-…044644`, which made "upgrade" and "keep singtun"
+   mutually exclusive for 1.14.7 and produced `unknown stack: go` at runtime. Grep the candidate
+   dependency (`sing-tun/stack.go`, `ls | grep stack_go`) *first*.
+2. Rebase the fork delta instead of re-merging from scratch:
+   `git rebase --onto <newtag> <oldbase> <fork-branch>` — this yields far fewer conflicts than
+   re-applying the whole patch (32 vs 75 in the 1.15 case).
+3. Resolve conflicts in this order: (a) files upstream **deleted** — delete the fork copy too, the
+   feature moved into a library or another package; (b) files upstream **rewrote** — take upstream and
+   re-apply only the fork's small deltas; (c) fork-only files — keep, then fix their API calls.
+4. Align dependencies to the new tag's `go.mod` (`sing`, `sing-tun`, `sing-quic`, `sing-openvpn`,
+   `sing-openconnect`, `tailscale`, `wireguard-go`). A stale pin shows up as `undefined: http.NewReader`,
+   `tun.InterfaceChanged` ….
+5. Compile with the **CI tag set** (see `ci.yml`), then fix every error. Same-tag compile is the only
+   honest signal before pushing.
+
+## Verification ladder (cheapest first — do not jump to CI)
+
+| Step | Command | Catches |
+|---|---|---|
+| 1 | `go build ./...` in `../sing-box` with CI tags | most API drift |
+| 2 | `go build -tags with_gvisor,with_quic ./experimental/adblock/` (stub engine, **no** `with_adblock`) | adblock code, which needs Rust resources that only CI has |
+| 3 | `go build ./protocol/<area>/...` in `libcore` | libcore per-area breakage |
+| 4 | `grep -rn "\.OldFieldName" --include=*.go .` after any struct rename | the class of miss that broke CI twice (`ConnectionOwner.ProcessPath`, `AndroidPackageNames`) |
+| 5 | `go mod download <mod>` after editing `libcore/go.mod` | missing `go.sum` entries (the juicity failure) |
+| 6 | CI (`gh workflow run` / push) | Android/cgo/cronet-only breakage |
+
+Local `libcore` builds segfault (exit 139) on this machine under memory pressure; prefer steps 2–5 and
+let CI do step 6. A full `go build` of `libcore` is **not** a prerequisite for pushing a core patch.
+
+## Build & release policy
+
+- Builds happen on GitHub Actions only (`RwHwGXNEQdNUk/nbplus-build`, branch `singtun-go-stack`).
+  Note: the `RwHwGXNEQdNUk/NekoBoxForAndroid` fork has Actions disabled by GitHub — do not retry there.
+- Debug builds keep `applicationIdSuffix = "debug"` (`NK_NO_SUFFIX` must stay `0`) and are signed with
+  the checked-in `buildScript/debug.keystore`, so consecutive CI APKs install over each other.
+- The main package `com.nb4a.plus` is **not** to be replaced unless the user asks explicitly.
+- Artifact downloads from the blob host often die mid-transfer; `build-output` branch (published by CI)
+  is the reliable path, and `gh api .../artifacts/<id>/zip` returns 403 on the redirect.
+
+## Known API drift (1.14.3 → 1.15.0-alpha.16)
+
+| Area | Change |
+|---|---|
+| `adapter.ConnectionOwner` | `ProcessPath string` → `ProcessPaths []string`, `AndroidPackageNames` → `PackageNames` |
+| `adapter.PlatformInterface` | new `UsePlatformAutoRedirect()` / `CreateAutoRedirect()`; bridge + auto-redirect sessions |
+| `adapter.Referrer` | `References() []string` → `([]string, []string)` |
+| `option.DefaultHeadlessRule.IPCIDR` | `[]string` → `badoption.Listable[*badoption.Prefixable]` |
+| `experimental/cachefile` | rewritten; `NewReadOnly` restored by this fork in `cache.go` (bbolt lock semantics on Android) |
+| transports | wireguard/openvpn/openconnect/masque ship their own device stacks; the fork's hand-ported forward engine was dropped |
+| `protocol/masque` | `RegisterOutbound` → `RegisterEndpoint` |
+| `sing-tun` | Go stack present in `20261126`, removed in `…044644`, restored in `…054406` (1.15) |
+
+## Token & context economy
+
+- Read a file before editing it, but prefer `grep -n` / `sed -n 'a,bp'` over dumping whole files.
+- Regenerate patches from git, never paste them into the conversation.
+- Long command output: redirect to a file and `grep`/`tail` it; do not echo the whole log.
+- Delegate self-contained research or an isolated port to a subagent so its browsing stays out of the
+  main context.
+
+## UI taste baseline
+
+- Spacing: 4dp grid, screen padding 16dp, list row height 56/64dp, section gap 24dp.
+- Type: Material 3 scale only (`titleLarge` 22sp, `bodyLarge` 16sp, `labelMedium` 12sp); never ad-hoc sizes.
+- Colour: `MaterialTheme.colorScheme` tokens only; check contrast ≥ 4.5:1 for body text.
+- Motion: 150–300 ms, `decelerate` for entering, `accelerate` for leaving, stagger 30 ms per row;
+  the Shizuku menu reference (duration `clamp(max(w,h)/4096*1000, 150, 300)`, alpha 200 ms, translation
+  20 % of row height over 275 ms) is the house style for reveals.
+- Every new surface must look right in light/dark, portrait/landscape, and with 3-button navigation.
