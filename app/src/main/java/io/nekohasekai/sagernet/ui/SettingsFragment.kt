@@ -5,14 +5,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
+import io.nekohasekai.sagernet.ui.compose.motion.AppMotion
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,7 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -265,16 +258,7 @@ class SettingsFragment : ToolbarFragment(),
                 targetState = current,
                 transitionSpec = {
                     val forward = direction != Direction.BACK
-                    val slide = 0.045f
-                    (
-                        fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(
-                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                                initialOffsetX = { (it * (if (forward) slide else -slide)).toInt() },
-                            )
-                        ).togetherWith(
-                        fadeOut(tween(durationMillis = 140, easing = FastOutLinearInEasing))
-                    )
+                    AppMotion.pageEnter(forward) togetherWith AppMotion.pageExit(forward)
                 },
                 label = "settingsPage",
             ) { page ->
