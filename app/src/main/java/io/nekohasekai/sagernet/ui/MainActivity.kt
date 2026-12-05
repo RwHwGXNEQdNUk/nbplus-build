@@ -40,6 +40,7 @@ import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.StartupTrace
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.aidl.SpeedDisplayData
@@ -185,6 +186,7 @@ class MainActivity :
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTrace.mark("MainActivity.onCreate")
         super.onCreate(savedInstanceState)
         MessageStore.setCurrentActivity(this)
         shellState.selectedItemId = savedInstanceState?.getInt("selectedDrawerItem", R.id.nav_configuration)
@@ -200,6 +202,7 @@ class MainActivity :
         val drawerOverlay = DrawerOverlayComposeView(this).apply {
             drawerActive = { shellState.drawerRequestedOpen || shellState.drawerIsOpen }
             setContent {
+            StartupTrace.mark("MainActivity: drawer compose")
             NekoComposeTheme {
                 MainComposeDrawer(
                     state = shellState,
@@ -904,6 +907,7 @@ class MainActivity :
 
     @SuppressLint("CommitTransaction")
     fun displayFragment(fragment: ToolbarFragment) {
+        StartupTrace.mark("displayFragment: " + fragment.javaClass.simpleName)
         updateBottomControlsVisibility(fragment)
         val transaction = supportFragmentManager.beginTransaction()
         // Material fade-through, matching the transition the 1.4.2-rev builds shipped with

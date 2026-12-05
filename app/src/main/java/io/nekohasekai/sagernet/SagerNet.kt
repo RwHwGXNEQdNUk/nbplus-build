@@ -67,6 +67,9 @@ class SagerNet : Application(),
     override fun onCreate() {
         super.onCreate()
 
+        // Cold start budget is ~6s on a mid-range device; these marks say where it goes.
+        // adb logcat -s Startup
+        StartupTrace.mark("application.onCreate")
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler)
 
         if (isMainProcess) {
@@ -82,6 +85,7 @@ class SagerNet : Application(),
             clearCacheAfterAppUpdate()
             externalAssets.mkdirs()
             Seq.setContext(this)
+            StartupTrace.mark("application: pre-core")
             val logLevel = AppLogLevelController.initialize(DataStore.logLevel)
             Libcore.initCore(
                 process,
@@ -92,10 +96,12 @@ class SagerNet : Application(),
                 logLevel.outputEnabled,
                 nativeInterface, nativeInterface, LocalResolverImpl
             )
+            StartupTrace.mark("application: Libcore.initCore")
             if (!DataStore.enableCoreProfiling) {
                 deleteCoreProfilerData()
             }
             loadRootCACerts()
+            StartupTrace.mark("application: root CA")
 
             // fix multi process issue in Android 9+
             JavaUtil.handleWebviewDir(this)
