@@ -71,6 +71,10 @@ class SagerNet : Application(),
         // adb logcat -s Startup
         StartupTrace.mark("application.onCreate")
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler)
+        // The core is Go: a panic aborts the :bg process through runtime.raise and its message goes
+        // to stderr, which Android discards for app processes. Mirror fd 2 into logcat so a dead
+        // core leaves a trace instead of "no error". adb logcat -s core-stderr
+        captureCoreStderr()
 
         if (isMainProcess) {
             // Clip-reveal animation for the classic (AppCompat) popup menus, see ShizukuPopupReveal.
@@ -378,4 +382,28 @@ class SagerNet : Application(),
         }()
     }
 
+
+    /**
+     * Pipes the process' stderr into logcat. Go's runtime writes fatal assertions and panics to
+     * fd 2 before aborting, and nothing else in the app can see that text.
+     */
+    private fun captureCoreStderr() {
+        try {
+            val pipe = android.system.Os.pipe()
+            android.system.Os.dup2(pipe[1], 2)
+            android.system.Os.close(pipe[1])
+            Thread({
+                try {
+                    val reader = java.io.BufferedReader(java.io.InputStreamReader(java.io.FileInputStream(pipe[0])))
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        android.util.Log.e("core-stderr", line)
+                    }
+                } catch (_: Throwable) {
+                }
+            }, "core-stderr").apply { isDaemon = true }.start()
+        } catch (e: Throwable) {
+            android.util.Log.w("SagerNet", "cannot capture core stderr", e)
+        }
+    }
 }
